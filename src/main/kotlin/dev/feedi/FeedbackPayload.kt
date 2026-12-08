@@ -25,7 +25,12 @@ internal data class FeedbackPayload(
         private const val maxMetadataKeyCount = 10
         private const val maxMetadataKeyLength = 64
         private const val maxMetadataValueLength = 500
-        private val emailPattern = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
+
+        // Mirrors the email rule the Feedi API enforces, so an address the server
+        // would reject fails locally as InvalidEmail instead of an HTTP 400.
+        private val emailPattern = Regex(
+            "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+        )
 
         fun create(
             message: String,

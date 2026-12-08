@@ -56,12 +56,11 @@ class FeediClientTest {
 
     @Test
     fun `reconfigure without metadata flag restores default enabled behavior`() = runTest {
-        val provider = CountingMetadataProvider()
         val transport = RecordingTransport()
         val client = FeediClient(
             configuration = FeediConfiguration(apiKey = "feedi_pk_test"),
             transport = transport,
-            metadataProvider = provider,
+            metadataProvider = StaticMetadataProvider(mapOf("appVersion" to "1.2.3")),
             ioDispatcher = StandardTestDispatcher(testScheduler),
             includeBuiltInMetadata = false,
         )
@@ -69,7 +68,81 @@ class FeediClientTest {
         client.configure(apiKey = "feedi_pk_new")
         client.submitFeedback("Hello")
 
-        assertEquals("unknown", JSONObject(transport.request.body).getJSONObject("metadata").getString("appVersion"))
+        val body = JSONObject(transport.request.body)
+        assertEquals("Bearer feedi_pk_new", transport.request.headers["Authorization"])
+        assertEquals("1.2.3", body.getJSONObject("metadata").getString("appVersion"))
+        // Context-free reconfiguration keeps the provider the client was built with.
+        assertEquals("com.example.app", body.getString("appIdentifier"))
+    }
+
+    @Test
+    fun `submit feedback without an app identifier fails locally before transport`() = runTest {
+        val transport = RecordingTransport()
+        val client = FeediClient(
+            configuration = null,
+            transport = transport,
+            metadataProvider = EmptyMetadataProvider,
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+        client.configure(apiKey = "feedi_eu_pk_test")
+
+        val error = assertFailsWith<FeediError.InvalidConfiguration> {
+            client.submitFeedback(message = "Hello")
+        }
+
+        assertEquals(true, error.message.orEmpty().contains("Context"))
+        assertEquals(0, transport.callCount)
+    }
+
+    @Test
+    fun `email validation matches the api rule`() = runTest {
+        val transport = RecordingTransport()
+        val client = FeediClient(
+            configuration = FeediConfiguration(apiKey = "feedi_pk_test"),
+            transport = transport,
+            metadataProvider = StaticMetadataProvider(),
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+        // Verdicts recorded from the API's own validator; keep both in sync.
+        val accepted = listOf(
+            "founder@example.com",
+            "first.last+tag@sub.example.co",
+            "o'brien@example.com",
+            "USER_1@EXAMPLE.IO",
+            "a-b@x-y.dev",
+            "a@1.com",
+            "_@x.io",
+            "user@x-.com",
+        )
+        val rejected = listOf(
+            "a@b.c",
+            "jörg@example.com",
+            "user@müller.de",
+            "a..b@x.com",
+            ".a@x.com",
+            "a.@x.com",
+            "a!b@x.com",
+            "'@x.io",
+            "user@host.123",
+            "user@x_y.com",
+            "user@-x.com",
+            "user@example",
+            "a b@x.com",
+            "a@b@c.com",
+            "user@.com",
+            "user@example.com.",
+        )
+
+        accepted.forEach { email ->
+            client.submitFeedback(message = "Hello", userEmail = email)
+            assertEquals(email, JSONObject(transport.request.body).getString("email"))
+        }
+        rejected.forEach { email ->
+            assertFailsWith<FeediError.InvalidEmail>(email) {
+                client.submitFeedback(message = "Hello", userEmail = email)
+            }
+        }
+        assertEquals(accepted.size, transport.callCount)
     }
 
     @Test
@@ -108,6 +181,7 @@ class FeediClientTest {
         assertEquals("POST", transport.request.method)
         assertEquals("Bearer feedi_pk_test", transport.request.headers["Authorization"])
         assertEquals("application/json; charset=utf-8", transport.request.headers["Content-Type"])
+        assertEquals("feedi-android-sdk/${SdkInfo.version}", transport.request.headers["User-Agent"])
         val body = JSONObject(transport.request.body)
         assertEquals("The import screen is confusing.", body.getString("message"))
         assertEquals("founder@example.com", body.getString("email"))
@@ -220,6 +294,11 @@ class FeediClientTest {
 
         assertEquals("http://127.0.0.1:8787/v1/feedback", transport.request.url)
         assertEquals("Bearer feedi_pk_test", transport.request.headers["Authorization"])
+
+        client.configure(apiKey = "feedi_pk_test", apiBaseUrl = "http://[::1]:8787")
+        client.submitFeedback(message = "Hello")
+
+        assertEquals("http://[::1]:8787/v1/feedback", transport.request.url)
     }
 
     @Test

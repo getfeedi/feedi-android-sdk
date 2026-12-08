@@ -55,7 +55,8 @@ internal class FeediConfiguration(
         }
 
         private fun String.isLocalHost(): Boolean {
-            return this == "localhost" || this == "127.0.0.1" || this == "::1"
+            // `URI.getHost()` keeps the brackets around an IPv6 literal.
+            return this == "localhost" || this == "127.0.0.1" || this == "[::1]" || this == "::1"
         }
     }
 }

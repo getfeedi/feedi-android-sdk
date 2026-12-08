@@ -27,7 +27,7 @@ internal class AndroidMetadataProvider(context: Context) : MetadataProvider {
             "appVersion" to packageInfo?.versionName.safeMetadataValue(),
             "buildNumber" to packageInfo.versionCodeString(),
             "androidVersion" to Build.VERSION.RELEASE.safeMetadataValue(),
-            "locale" to Locale.getDefault().toLanguageTag().safeMetadataValue(fallback = "und"),
+            "locale" to Locale.getDefault().metadataLanguageTag().safeMetadataValue(fallback = "und"),
         )
     }
 
@@ -46,6 +46,13 @@ internal object EmptyMetadataProvider : MetadataProvider {
 
     override fun appIdentifier(): String = ""
 }
+
+/**
+ * Language, script, region, and variant only. Unicode and private-use extensions
+ * (calendar, numbering system, first day of week, temperature unit, ...) are
+ * per-user preferences, not locale, so they are never sent.
+ */
+internal fun Locale.metadataLanguageTag(): String = stripExtensions().toLanguageTag()
 
 private fun Context.safePackageInfo(): PackageInfo? {
     return try {

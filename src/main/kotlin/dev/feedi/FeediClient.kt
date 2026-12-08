@@ -10,7 +10,7 @@ import kotlinx.coroutines.withContext
 public class FeediClient internal constructor(
     configuration: FeediConfiguration?,
     private val transport: HttpTransport,
-    metadataProvider: MetadataProvider,
+    private val metadataProvider: MetadataProvider,
     private val ioDispatcher: CoroutineDispatcher,
     includeBuiltInMetadata: Boolean,
 ) : FeediFeedbackSubmitting {
@@ -98,12 +98,18 @@ public class FeediClient internal constructor(
         configure(apiKey = apiKey, apiBaseUrl = FeediConfiguration.defaultApiBaseUrl, includeBuiltInMetadata = includeBuiltInMetadata)
     }
 
-    /** Configure the client and choose whether to send app version, build number, Android version, and locale. */
+    /**
+     * Configure the client and choose whether to send app version, build number, Android version, and locale.
+     *
+     * Context-free configuration keeps the context this client was constructed with, if any. A client that
+     * never received a context cannot read the package name, so `submitFeedback` throws
+     * [FeediError.InvalidConfiguration] without sending a request.
+     */
     public fun configure(apiKey: String, apiBaseUrl: String, includeBuiltInMetadata: Boolean): Unit {
         state.set(
             ClientState(
                 configuration = FeediConfiguration(apiKey = apiKey, apiBaseUrl = apiBaseUrl),
-                metadataProvider = EmptyMetadataProvider,
+                metadataProvider = metadataProvider,
                 includeBuiltInMetadata = includeBuiltInMetadata,
             ),
         )
@@ -148,6 +154,13 @@ public class FeediClient internal constructor(
         val response = try {
             withContext(ioDispatcher) {
                 val appIdentifier = currentState.metadataProvider.appIdentifier()
+                if (appIdentifier.isBlank()) {
+                    // The API rejects a blank appIdentifier, so fail here with a
+                    // message that names the fix instead of an opaque HTTP 400.
+                    throw FeediError.InvalidConfiguration(
+                        "Feedi must be configured with a Context so the app package name can be sent as appIdentifier.",
+                    )
+                }
                 val metadata = if (currentState.includeBuiltInMetadata) {
                     currentState.metadataProvider.metadata()
                 } else {
@@ -161,6 +174,7 @@ public class FeediClient internal constructor(
                             "Authorization" to "Bearer ${currentState.configuration.apiKey}",
                             "Content-Type" to "application/json; charset=utf-8",
                             "Accept" to "application/json",
+                            "User-Agent" to SdkInfo.userAgent,
                         ),
                         body = payload.toJson(
                             metadata,
