@@ -6,14 +6,14 @@ plugins {
 }
 
 group = "dev.feedi"
-version = "1.1.1"
+version = "1.2.0"
 
 android {
     namespace = "dev.feedi"
     compileSdk = 36
 
     defaultConfig {
-        minSdk = 26
+        minSdk = 24
 
         // AGP otherwise stamps the AAR with this module's own compileSdk, which
         // blocks apps compiling against an older SDK. The newest platform API
@@ -44,6 +44,9 @@ kotlin {
 
 dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+    // Compile-only: @RequiresApi(26) on FeediReceipt's java.time members lets consumer lint flag
+    // them below API 26. It has class retention, so it adds nothing to the runtime or the POM.
+    compileOnly("androidx.annotation:annotation:1.9.1")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation(kotlin("test"))

@@ -18,5 +18,13 @@ class SdkInfoTest {
         assertEquals("de-DE", Locale.forLanguageTag("de-DE-x-private").metadataLanguageTag())
         assertEquals("zh-Hant-TW", Locale.forLanguageTag("zh-Hant-TW").metadataLanguageTag())
         assertEquals("und", Locale.ROOT.metadataLanguageTag())
+        assertEquals("en-US", Locale.forLanguageTag("en-US-a-abc-t-de-u-ca-gregory-x-y").metadataLanguageTag())
+        assertEquals("de-DE-1996", Locale.forLanguageTag("de-DE-1996").metadataLanguageTag())
+        assertEquals("sl-rozaj-biske-1994", Locale.forLanguageTag("sl-rozaj-biske-1994-u-ca-gregory").metadataLanguageTag())
+        assertEquals("und-US", Locale.forLanguageTag("und-US").metadataLanguageTag())
+        assertEquals("und", Locale.forLanguageTag("x-private").metadataLanguageTag())
+        // Legacy Java variants become private use (x-lvariant-JP) in the tag, so they are dropped too.
+        @Suppress("DEPRECATION")
+        assertEquals("ja-JP", Locale("ja", "JP", "JP").metadataLanguageTag())
     }
 }

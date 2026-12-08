@@ -1,10 +1,9 @@
 package dev.feedi
 
-import java.time.Instant
-import java.time.format.DateTimeParseException
 import org.json.JSONException
 import org.json.JSONObject
 
+/** Decodes the feedback receipt without `java.time`, so a successful submit works on API 24 and 25. */
 internal object ReceiptJson {
     fun decode(body: String): FeediReceipt {
         val json = try {
@@ -19,12 +18,7 @@ internal object ReceiptJson {
             throw FeediError.DecodingError()
         }
 
-        val instant = try {
-            Instant.parse(receivedAt)
-        } catch (_: DateTimeParseException) {
-            throw FeediError.DecodingError()
-        }
-
-        return FeediReceipt(id = id, receivedAt = instant)
+        val timestamp = UtcTimestamp.parse(receivedAt) ?: throw FeediError.DecodingError()
+        return FeediReceipt(id = id, epochSecond = timestamp.epochSecond, nanoOfSecond = timestamp.nanoOfSecond)
     }
 }

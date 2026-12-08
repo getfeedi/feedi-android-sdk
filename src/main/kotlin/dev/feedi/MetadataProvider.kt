@@ -51,8 +51,12 @@ internal object EmptyMetadataProvider : MetadataProvider {
  * Language, script, region, and variant only. Unicode and private-use extensions
  * (calendar, numbering system, first day of week, temperature unit, ...) are
  * per-user preferences, not locale, so they are never sent.
+ *
+ * Cuts the BCP 47 tag before its first singleton subtag (`u-`, `t-`, `x-`, ...), where
+ * every extension starts. `Locale.stripExtensions()` would need API 26.
  */
-internal fun Locale.metadataLanguageTag(): String = stripExtensions().toLanguageTag()
+internal fun Locale.metadataLanguageTag(): String =
+    toLanguageTag().split('-').takeWhile { it.length > 1 }.joinToString("-").ifEmpty { "und" }
 
 private fun Context.safePackageInfo(): PackageInfo? {
     return try {

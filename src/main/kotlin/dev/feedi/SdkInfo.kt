@@ -2,7 +2,7 @@ package dev.feedi
 
 internal object SdkInfo {
     /** Must match `version` in `build.gradle.kts`; `SdkInfoTest` fails the build on drift. */
-    const val version: String = "1.1.1"
+    const val version: String = "1.2.0"
 
     /**
      * Fixed `User-Agent` for every request. Without it Android appends its
