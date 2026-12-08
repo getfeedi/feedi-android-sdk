@@ -91,6 +91,8 @@ android {
 
 This is set in the dashboard, not in code — the SDK never lets you override the identifier it derives from the running app.
 
+If a build type or flavor changes the package name (for example `applicationIdSuffix ".dev"` makes `com.example.myapp.dev`), add that identifier as a **build variant** in the dashboard (Setup tab > Build variants); otherwise those builds fail with `FeediError.AppIdentifierMismatch`. Variants share the same write key.
+
 ## Submit Feedback
 
 `submitFeedback` is a suspending function and is safe to call from the main thread. Feedi moves blocking network I/O onto its internal I/O dispatcher.
