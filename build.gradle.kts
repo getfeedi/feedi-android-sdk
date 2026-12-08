@@ -6,7 +6,7 @@ plugins {
 }
 
 group = "dev.feedi"
-version = "1.1.0"
+version = "1.1.1"
 
 android {
     namespace = "dev.feedi"
@@ -14,6 +14,13 @@ android {
 
     defaultConfig {
         minSdk = 26
+
+        // AGP otherwise stamps the AAR with this module's own compileSdk, which
+        // blocks apps compiling against an older SDK. The newest platform API
+        // the SDK references is PackageManager.PackageInfoFlags (API 33).
+        aarMetadata {
+            minCompileSdk = 33
+        }
     }
 
     compileOptions {
@@ -23,6 +30,8 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        // Lets SdkInfoTest assert the User-Agent version matches the artifact version.
+        unitTests.all { it.systemProperty("feedi.sdkVersion", project.version.toString()) }
     }
 }
 
