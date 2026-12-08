@@ -5,6 +5,44 @@ All notable changes to the Feedi Android SDK are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-08
+
+### Changed
+
+- The minimum Android version is now API 24 (`minSdk` 24), down from 26, so apps
+  with a `minSdk` of 24 or 25 can depend on the SDK without core library
+  desugaring. Apps on API 26 and newer need no changes.
+- The `locale` metadata value is built without `Locale.stripExtensions()`, which
+  needs API 26: the language tag is cut before its first extension or
+  private-use subtag. The value is unchanged except for legacy Java locales such
+  as `ja_JP_JP` and `th_TH_TH`, whose `x-lvariant-...` private-use subtag is now
+  dropped as well (`ja-JP` instead of `ja-JP-x-lvariant-JP`).
+- The receipt timestamp is parsed without `java.time`. It accepts the same UTC
+  (`Z`) forms `Instant.parse` accepted and still throws `FeediError.DecodingError`
+  for anything else, now also for timestamps whose epoch milliseconds do not fit
+  in a `Long` (beyond roughly the year 292,000,000).
+
+### Added
+
+- `FeediReceipt.receivedAtEpochMillis`: when Feedi received the feedback, in
+  milliseconds since the Unix epoch, readable on every API level.
+- A `FeediReceipt(id, receivedAtEpochMillis)` constructor, for building receipts
+  (for example in test fakes) without `java.time`.
+
+### Compatibility
+
+- `FeediReceipt` stays source- and binary-compatible with 1.1.1: the
+  `(String, Instant)` constructor, `receivedAt`, `component1`/`component2`,
+  `copy`, `equals`, `hashCode`, and `toString` keep their signatures and results.
+  It is no longer declared as a Kotlin `data class`, which only shows through
+  reflection.
+- `receivedAt`, `component2()`, `copy()`, and the `Instant` constructor are now
+  annotated `@RequiresApi(26)`. On API 24 and 25 they need core library
+  desugaring; without it they throw `NoClassDefFoundError`. Lint flags them
+  below API 26 except destructuring (`val (id, receivedAt) = receipt`), which it
+  does not check. Submitting feedback and decoding the receipt never touch
+  `java.time`.
+
 ## [1.1.1] - 2026-12-08
 
 ### Fixed
@@ -103,4 +141,5 @@ Initial public release. The version is aligned with the Feedi iOS SDK.
 [1.0.1]: https://github.com/getfeedi/feedi-android-sdk/compare/v1.0.0...v1.0.1
 [1.1.0]: https://github.com/getfeedi/feedi-android-sdk/compare/v1.0.1...v1.1.0
 [1.1.1]: https://github.com/getfeedi/feedi-android-sdk/compare/v1.1.0...v1.1.1
+[1.2.0]: https://github.com/getfeedi/feedi-android-sdk/compare/v1.1.1...v1.2.0
 [1.0.0]: https://github.com/getfeedi/feedi-android-sdk/releases/tag/v1.0.0

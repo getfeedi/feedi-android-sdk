@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/getfeedi/feedi-android-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/getfeedi/feedi-android-sdk/actions/workflows/ci.yml)
 [![Kotlin](https://img.shields.io/badge/Kotlin-first-7F52FF.svg?logo=kotlin&logoColor=white)](https://kotlinlang.org)
-[![Platform](https://img.shields.io/badge/Android-API%2026%2B-3DDC84.svg?logo=android&logoColor=white)](https://developer.android.com)
+[![Platform](https://img.shields.io/badge/Android-API%2024%2B-3DDC84.svg?logo=android&logoColor=white)](https://developer.android.com)
 [![Maven Central](https://img.shields.io/badge/Maven%20Central-dev.feedi-blue.svg)](https://central.sonatype.com/artifact/dev.feedi/feedi-android-sdk)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
@@ -13,7 +13,8 @@ The SDK has no built-in UI, no screenshot capture, no analytics collection, no d
 ## Requirements
 
 - Kotlin Android app
-- Android API 26 or newer (`minSdk`), compiled against API 33 or newer (`compileSdk`)
+- Android API 24 or newer (`minSdk`), compiled against API 33 or newer (`compileSdk`)
+- No core library desugaring needed; see [Receipt](#receipt) for the one `java.time` accessor
 - Java 8-compatible runtime bytecode
 - Android `INTERNET` permission, declared by the SDK manifest and merged into the consuming app
 
@@ -29,7 +30,7 @@ projects; add it if yours doesn't have it):
 
 ```kotlin
 dependencies {
-    implementation("dev.feedi:feedi-android-sdk:1.1.1")
+    implementation("dev.feedi:feedi-android-sdk:1.2.0")
 }
 ```
 
@@ -127,6 +128,17 @@ Read the HTTP status line:
 - **403** (`app_identifier_mismatch`) — the `appIdentifier` does not match the app this write key belongs to. Fix the Package name in the dashboard or the `appIdentifier`/`applicationId` so they match exactly.
 - **401** — the key is wrong, inactive, or not a public write key.
 
+## Receipt
+
+`submitFeedback` returns a `FeediReceipt` with Feedi's feedback `id` and the time Feedi received it. Read the time with `receivedAtEpochMillis` (milliseconds since the Unix epoch, UTC), which works on every supported Android version:
+
+```kotlin
+val receipt = Feedi.submitFeedback(message = "The import screen is confusing.")
+val receivedAt = java.util.Date(receipt.receivedAtEpochMillis)
+```
+
+`receivedAt` returns the same time as a `java.time.Instant`. `java.time` exists only on API 26 and newer, so on API 24 and 25 `receivedAt` needs [core library desugaring](https://developer.android.com/studio/write/java8-support#library-desugaring); without it, reading `receivedAt` throws `NoClassDefFoundError`. The same applies to the other `Instant` members: the `FeediReceipt(id, receivedAt)` constructor, `copy`, and destructuring the timestamp (`val (id, receivedAt) = receipt`). They are annotated `@RequiresApi(26)`, so in apps with a `minSdk` below 26 lint flags `receivedAt`, `copy`, and the constructor. Lint does not flag destructuring, so on API 24 and 25 read `receipt.id` and `receipt.receivedAtEpochMillis` instead of destructuring the receipt. Submitting feedback and decoding the receipt never use `java.time`, so a successful submit works on every supported version either way.
+
 ## Testable App Code
 
 App code that needs unit tests can depend on the narrow interface instead of the global facade:
@@ -149,6 +161,8 @@ class SettingsFeedbackController(
 }
 ```
 
+A fake can return `FeediReceipt(id = "fb_test", receivedAtEpochMillis = 0L)`, which works on every API level.
+
 ## API Behavior
 
 - Sends `POST /v1/feedback` to `https://api.feedi.dev` by default.
@@ -158,7 +172,7 @@ class SettingsFeedbackController(
 - Sends `locale` as language, script, and region only (for example `en-US`); per-user Unicode extensions such as calendar, numbering system, or first day of week are stripped.
 - Encodes `message`, optional `email`, the app's `appIdentifier` (package name), built-in `metadata`, and `customMetadata` as JSON.
 - Built-in metadata can be omitted with `includeBuiltInMetadata = false`; `metadata` is sent as `{}` while `appIdentifier` remains required.
-- Returns `FeediReceipt(id, receivedAt)` for 2xx responses. `receivedAt` is a `java.time.Instant`.
+- Returns a `FeediReceipt` for 2xx responses: `id`, `receivedAtEpochMillis` (every API level), and `receivedAt` as a `java.time.Instant` (API 26+ or desugaring; see [Receipt](#receipt)).
 - Throws `FeediError.RateLimited` for HTTP 429 and `FeediError.ServerUnavailable` for HTTP 503. A `403` response throws `FeediError.AppIdentifierMismatch`, meaning the package name did not match the registered app.
 
 ## No Lock-In

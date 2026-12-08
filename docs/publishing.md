@@ -47,7 +47,7 @@ CI runs the same checks with the Android 36 platform and build tools installed.
 
 1. Bump `version` in `build.gradle.kts` (drop any `-SNAPSHOT` suffix for a final
    release).
-   The current prepared release is `1.1.1` (2026-12-08); keep the matching entry
+   The current prepared release is `1.2.0` (2026-12-08); keep the matching entry
    and comparison link in `CHANGELOG.md` aligned with the artifact version, and
    set `SdkInfo.version` to the same value (`SdkInfoTest` fails on drift).
 2. Run the publish task:
