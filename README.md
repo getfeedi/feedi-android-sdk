@@ -13,7 +13,7 @@ The SDK has no built-in UI, no screenshot capture, no analytics collection, no d
 ## Requirements
 
 - Kotlin Android app
-- Android API 26 or newer
+- Android API 26 or newer (`minSdk`), compiled against API 33 or newer (`compileSdk`)
 - Java 8-compatible runtime bytecode
 - Android `INTERNET` permission, declared by the SDK manifest and merged into the consuming app
 
@@ -29,7 +29,7 @@ projects; add it if yours doesn't have it):
 
 ```kotlin
 dependencies {
-    implementation("dev.feedi:feedi-android-sdk:1.1.0")
+    implementation("dev.feedi:feedi-android-sdk:1.1.1")
 }
 ```
 
@@ -58,19 +58,21 @@ Feedi.configure(
 )
 ```
 
-Feedi rejects blank keys, keys that are not Feedi public write keys, malformed API base URLs, and non-HTTPS API base URLs. A blank or non-public key throws `FeediError.InvalidConfiguration` from `configure`. Plain HTTP is accepted only for explicit local development hosts such as `localhost` or `127.0.0.1`.
+Feedi rejects blank keys, keys that are not Feedi public write keys, malformed API base URLs, and non-HTTPS API base URLs. A blank or non-public key throws `FeediError.InvalidConfiguration` from `configure`. Plain HTTP is accepted only for the loopback hosts `localhost`, `127.0.0.1`, and `[::1]`. To reach a development server on your machine from an emulator or device, forward the port with `adb reverse tcp:8787 tcp:8787` and use `http://localhost:8787`; Android also needs cleartext traffic allowed for `localhost` in your debug network security config.
 
 ### Always configure with a context
 
-Always pass `context`. There is a context-free `Feedi.configure(apiKey = "...")` overload, but it uses an empty metadata provider, so it sends an **empty** `appIdentifier`. The backend cannot match an empty identifier to a registered app, so **every submission fails with HTTP 403**. The context-free overload exists only for unit tests and custom dependency injection — never use it for real submissions.
+Always pass `context`. There is a context-free `Feedi.configure(apiKey = "...")` overload, but without a context the SDK cannot read the package name, and the API rejects a submission with no `appIdentifier`. Since 1.1.1 the SDK catches this locally: `submitFeedback` throws `FeediError.InvalidConfiguration` and **no request is sent**. (1.1.0 and earlier sent the request and surfaced the API's rejection as `FeediError.RequestFailed(400)`.)
 
 ```kotlin
 // Correct — package name is derived from context and sent on every submission.
 Feedi.configure(context = applicationContext, apiKey = "feedi_eu_pk_...")
 
-// Wrong — empty app identifier, every submitFeedback(...) returns 403.
+// Wrong — no app identifier, every submitFeedback(...) throws InvalidConfiguration.
 Feedi.configure(apiKey = "feedi_eu_pk_...")
 ```
+
+A `FeediClient` constructed with a context keeps it: calling a context-free `configure(apiKey = ...)` on that client later (for example to switch keys) still sends the package name.
 
 ### Package name must match
 
@@ -104,7 +106,7 @@ viewModelScope.launch {
 }
 ```
 
-`userEmail` and `customMetadata` are optional. Messages and metadata are validated locally before any network request is sent.
+`userEmail` and `customMetadata` are optional. The message, email, and custom metadata are validated locally before any network request is sent, using the same rules the API enforces. Email must be a plain ASCII address such as `name@example.com`; internationalized addresses (non-ASCII local parts or domains) are not accepted by the API and throw `FeediError.InvalidEmail`.
 
 Feedi does not queue, retry, or persist feedback locally. If you want background retry behavior, call the SDK from your own WorkManager job or app-owned queue.
 
@@ -151,6 +153,9 @@ class SettingsFeedbackController(
 
 - Sends `POST /v1/feedback` to `https://api.feedi.dev` by default.
 - Sends `Authorization: Bearer <public key>`.
+- Sends a fixed `User-Agent: feedi-android-sdk/<version>`, replacing Android's default agent so the device model, build id, and OS version are never sent implicitly.
+- Does not follow redirects; a `3xx` response throws `FeediError.RequestFailed`.
+- Sends `locale` as language, script, and region only (for example `en-US`); per-user Unicode extensions such as calendar, numbering system, or first day of week are stripped.
 - Encodes `message`, optional `email`, the app's `appIdentifier` (package name), built-in `metadata`, and `customMetadata` as JSON.
 - Built-in metadata can be omitted with `includeBuiltInMetadata = false`; `metadata` is sent as `{}` while `appIdentifier` remains required.
 - Returns `FeediReceipt(id, receivedAt)` for 2xx responses. `receivedAt` is a `java.time.Instant`.

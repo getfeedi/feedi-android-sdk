@@ -5,6 +5,40 @@ All notable changes to the Feedi Android SDK are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.1] - 2026-12-08
+
+### Fixed
+
+- Privacy: every request now sends a fixed `User-Agent: feedi-android-sdk/<version>`.
+  Earlier versions let Android attach its default agent, which carries the device
+  model, build id, and OS version, even with `includeBuiltInMetadata = false`.
+- Privacy: the `locale` metadata value no longer includes per-user Unicode or
+  private-use extensions (calendar, numbering system, first day of week,
+  temperature unit); only language, script, and region are sent.
+- The published AAR no longer requires consumers to compile against API 36.
+  `minCompileSdk` is now 33, the newest platform API the SDK references.
+- Submitting without a package name (a context-free `configure`) now throws
+  `FeediError.InvalidConfiguration` locally and sends no request. It previously
+  reached the API and failed as `FeediError.RequestFailed(400)`, not the
+  HTTP 403 earlier docs described.
+- A `FeediClient` constructed with a context keeps it when reconfigured through a
+  context-free `configure(apiKey = ...)` overload.
+- Email validation now matches the API rule, so addresses the API rejects (for
+  example non-ASCII addresses, a one-letter top-level domain, or a leading,
+  trailing, or doubled dot) throw `FeediError.InvalidEmail` instead of
+  `FeediError.RequestFailed(400)`.
+- `http://[::1]` is accepted as a local development API base URL; the IPv6
+  loopback check never matched before.
+
+### Changed
+
+- The transport no longer follows redirects and reads at most 64 KiB of a
+  response body.
+
+### Tests
+
+- Added loopback tests for the real `HttpURLConnection` transport.
+
 ## [1.1.0] - 2026-10-19
 
 ### Build
@@ -68,4 +102,5 @@ Initial public release. The version is aligned with the Feedi iOS SDK.
 
 [1.0.1]: https://github.com/getfeedi/feedi-android-sdk/compare/v1.0.0...v1.0.1
 [1.1.0]: https://github.com/getfeedi/feedi-android-sdk/compare/v1.0.1...v1.1.0
+[1.1.1]: https://github.com/getfeedi/feedi-android-sdk/compare/v1.1.0...v1.1.1
 [1.0.0]: https://github.com/getfeedi/feedi-android-sdk/releases/tag/v1.0.0
