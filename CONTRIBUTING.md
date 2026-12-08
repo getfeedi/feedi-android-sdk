@@ -21,7 +21,7 @@ The SDK has a deliberately narrow scope. Please keep these constraints in mind:
 
 ## Development setup
 
-- Android Studio (or a standalone Android SDK) with `minSdk` 26 / `compileSdk` 36.
+- Android Studio (or a standalone Android SDK) with `minSdk` 24 / `compileSdk` 36.
 - Use JDK 21 for the build and documentation generation; the SDK targets
   Java 8-compatible bytecode.
 
